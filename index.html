@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Inventory · Real‑Time Sync</title>
+    <!-- html5-qrcode for barcode scanning -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js">
+    </script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        /* ----- RESET & BASE ----- */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --primary-light: #dbeafe;
+            --primary-gradient: linear-gradient(135deg, #2563eb, #7c3aed);
+            --green: #22c55e;
+            --green-bg: #dcfce7;
+            --yellow: #eab308;
+            --yellow-bg: #fef9c3;
+            --red: #ef4444;
+            --red-bg: #fee2e2;
+            --gray-50: #f8fafc;
+            --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0;
+            --gray-300: #cbd5e1;
+            --gray-400: #94a3b8;
+            --gray-500: #64748b;
+            --gray-600: #475569;
+            --gray-700: #334155;
+            --gray-800: #1e293b;
+            --gray-900: #0f172a;
+            --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.10);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        html {
+            font-family: 'Inter', -apple-system, sans-serif;
+            font-size: 16px;
+            background: var(--gray-50);
+            color: var(--gray-800);
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 20px 16px 80px;
+        }
+        .app {
+            max-width: 950px;
+            width: 100%;
+        }
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: inherit;
+        }
+        input,
+        select {
+            font-family: inherit;
+            font-size: inherit;
+            border: none;
+            outline: none;
+            background: none;
+        }
+        /* ----- SCROLLBAR ----- */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--gray-100);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--gray-300);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--gray-400);
+        }
+
+        /* ----- HEADER ----- */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.4rem;
+            color: var(--gray-900);
+            letter-spacing: -0.5px;
+        }
+        .logo i {
+            font-size: 1.6rem;
+            color: var(--primary);
+        }
+        .logo span {
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .stats {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .stat-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 6px 14px;
+            border-radius: 30px;
+            background: white;
+            box-shadow: var(--shadow);
+            color: var(--gray-600);
+        }
+        .stat-badge i {
+            font-size: 0.9rem;
+        }
+        .stat-badge .num {
+            font-weight: 700;
+            color: var(--gray-800);
+        }
+        .stat-badge.low i {
+            color: var(--yellow);
+        }
+        .stat-badge.empty i {
+            color: var(--red);
+        }
+        .stat-badge.total i {
+            color: var(--primary);
+        }
+
+        /* ----- TOOLBAR ----- */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+            background: white;
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow);
+        }
+        .search-wrap {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--gray-50);
+            border-radius: 30px;
+            padding: 0 16px;
+            border: 1px solid var(--gray-200);
+            transition: var(--transition);
+        }
+        .search-wrap:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        .search-wrap i {
+            color: var(--gray-400);
+            font-size: 0.9rem;
+        }
+        .search-wrap input {
+            padding: 10px 0;
+            width: 100%;
+            background: transparent;
+            color: var(--gray-800);
+        }
+        .search-wrap input::placeholder {
+            color: var(--gray-400);
+        }
+        .toolbar-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .filter-select {
+            padding: 8px 16px 8px 14px;
+            border-radius: 30px;
+            border: 1px solid var(--gray-200);
+            background: var(--gray-50);
+            color: var(--gray-700);
+            font-weight: 500;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364758b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 34px;
+        }
+        .filter-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.30);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+        }
+        .btn-primary:active {
+            transform: scale(0.97);
+        }
+        .btn-outline {
+            border: 1px solid var(--gray-200);
+            color: var(--gray-700);
+            background: white;
+        }
+        .btn-outline:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+        .btn-danger-outline {
+            border: 1px solid var(--red);
+            color: var(--red);
+            background: white;
+        }
+        .btn-danger-outline:hover {
+            background: var(--red-bg);
+        }
+        .btn-success {
+            background: var(--green);
+            color: white;
+        }
+        .btn-success:hover {
+            background: #16a34a;
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 0.75rem;
+        }
+        .btn-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            background: var(--gray-100);
+            color: var(--gray-600);
+            transition: var(--transition);
+            border: none;
+        }
+        .btn-icon:hover {
+            background: var(--gray-200);
+        }
+        .btn-icon.plus {
+            background: var(--green-bg);
+            color: var(--green);
+        }
+        .btn-icon.plus:hover {
+            background: #bbf7d0;
+        }
+        .btn-icon.minus {
+            background: var(--red-bg);
+            color: var(--red);
+        }
+        .btn-icon.minus:hover {
+            background: #fecaca;
+        }
+        .btn-icon.scan {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        .btn-icon.scan:hover {
+            background: #bfdbfe;
+        }
+        .btn-icon.generate {
+            background: var(--yellow-bg);
+            color: #ca8a04;
+        }
+        .btn-icon.generate:hover {
+            background: #fef08a;
+        }
+        .btn-icon.add-room {
+            background: var(--green-bg);
+            color: var(--green);
+            width: 40px;
+            height: 40px;
+        }
+        .btn-icon.add-room:hover {
+            background: #bbf7d0;
+        }
+        .btn-submit {
+            background: var(--green);
+            color: white;
+            box-shadow: 0 2px 8px rgba(34, 197, 94, 0.30);
+            position: relative;
+            padding: 9px 24px;
+        }
+        .btn-submit:hover {
+            background: #16a34a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35);
+        }
+        .btn-submit:active {
+            transform: scale(0.97);
+        }
+        .btn-submit .badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--red);
+            color: white;
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            min-width: 20px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+        }
+        .btn-clear-pending {
+            background: var(--gray-200);
+            color: var(--gray-600);
+        }
+        .btn-clear-pending:hover {
+            background: var(--gray-300);
+            color: var(--gray-800);
+        }
+
+        /* ----- SYNC STATUS ----- */
+        .sync-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: var(--gray-100);
+            color: var(--gray-500);
+            transition: var(--transition);
+        }
+        .sync-status.syncing {
+            background: var(--yellow-bg);
+            color: #ca8a04;
+            animation: pulse-sync 1s ease-in-out infinite;
+        }
+        .sync-status.synced {
+            background: var(--green-bg);
+            color: var(--green);
+        }
+        .sync-status.error {
+            background: var(--red-bg);
+            color: var(--red);
+        }
+        @keyframes pulse-sync {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+        .sync-status i {
+            font-size: 0.7rem;
+        }
+
+        /* ----- ITEM GRID ----- */
+        .item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 4px;
+        }
+        .item-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 18px 18px 16px;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            border: 1px solid transparent;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        .item-card:hover {
+            box-shadow: var(--shadow-lg);
+            border-color: var(--gray-200);
+            transform: translateY(-2px);
+        }
+        .item-card.has-pending {
+            border-color: var(--yellow);
+            background: #fffbeb;
+        }
+        .item-card .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 6px;
+        }
+        .item-card .name {
+            font-weight: 600;
+            font-size: 1.0rem;
+            color: var(--gray-900);
+            letter-spacing: -0.3px;
+            word-break: break-word;
+            flex: 1;
+        }
+        .item-card .badge-type {
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            padding: 3px 12px;
+            border-radius: 30px;
+            background: var(--gray-100);
+            color: var(--gray-500);
+            letter-spacing: 0.3px;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+        .badge-type.consumable {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+        .badge-type.non-consumable {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+        .item-card .barcode-row {
+            font-size: 0.72rem;
+            color: var(--gray-400);
+            font-family: 'Courier New', monospace;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 2px;
+            flex-wrap: wrap;
+        }
+        .item-card .barcode-row i {
+            font-size: 0.8rem;
+        }
+        .item-card .location-row {
+            font-size: 0.72rem;
+            color: var(--gray-500);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .item-card .location-row i {
+            font-size: 0.8rem;
+            color: var(--gray-400);
+        }
+        .item-card .location-row .loc-value {
+            background: var(--gray-100);
+            padding: 1px 10px;
+            border-radius: 20px;
+            font-weight: 500;
+            color: var(--gray-700);
+        }
+        .item-card .qty-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 4px;
+            padding-top: 10px;
+            border-top: 1px solid var(--gray-100);
+        }
+        .item-card .qty-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .item-card .qty-number {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            line-height: 1;
+        }
+        .item-card .qty-label {
+            font-size: 0.72rem;
+            color: var(--gray-400);
+            font-weight: 500;
+        }
+        .item-card .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .status-dot.stocked {
+            background: var(--green);
+        }
+        .status-dot.low {
+            background: var(--yellow);
+        }
+        .status-dot.empty {
+            background: var(--red);
+            animation: pulse-dot 1.2s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.5;
+                transform: scale(0.85);
+            }
+        }
+        .item-card .pending-indicator {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 2px 10px;
+            border-radius: 20px;
+            background: var(--yellow-bg);
+            color: #ca8a04;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 4px;
+        }
+        .item-card .pending-indicator.positive {
+            background: var(--green-bg);
+            color: var(--green);
+        }
+        .item-card .pending-indicator.negative {
+            background: var(--red-bg);
+            color: var(--red);
+        }
+        .item-card .qty-actions {
+            display: flex;
+            gap: 4px;
+        }
+        .item-card .qty-actions .btn-icon {
+            width: 32px;
+            height: 32px;
+            font-size: 0.75rem;
+        }
+        .item-card .last-updated {
+            font-size: 0.6rem;
+            color: var(--gray-400);
+            margin-top: 8px;
+            text-align: right;
+            border-top: 1px solid var(--gray-100);
+            padding-top: 6px;
+        }
+
+        /* ----- EMPTY STATE ----- */
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--gray-500);
+        }
+        .empty-state i {
+            font-size: 3.6rem;
+            color: var(--gray-300);
+            margin-bottom: 16px;
+        }
+        .empty-state h3 {
+            font-size: 1.1rem;
+            color: var(--gray-700);
+            margin-bottom: 6px;
+        }
+        .empty-state p {
+            font-size: 0.9rem;
+            max-width: 340px;
+            margin: 0 auto;
+        }
+
+        /* ----- MODAL (overlay) ----- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+            animation: fadeIn 0.2s ease;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .modal {
+            background: white;
+            border-radius: var(--radius);
+            max-width: 560px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 28px 28px 24px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.20);
+            animation: slideUp 0.25s ease;
+        }
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(24px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .modal-header h2 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--gray-900);
+        }
+        .modal-close {
+            font-size: 1.4rem;
+            color: var(--gray-400);
+            padding: 4px 8px;
+            border-radius: 8px;
+            transition: var(--transition);
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        .modal-close:hover {
+            background: var(--gray-100);
+            color: var(--gray-700);
+        }
+        .modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .modal-body label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--gray-700);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .modal-body label small {
+            font-weight: 400;
+            color: var(--gray-400);
+            font-size: 0.75rem;
+        }
+        .modal-body .label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .modal-body .label-row label {
+            flex: 1;
+            min-width: 140px;
+        }
+        .modal-body .location-select-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal-body .location-select-row select {
+            flex: 1;
+        }
+        .modal-body input,
+        .modal-body select {
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--gray-200);
+            background: var(--gray-50);
+            transition: var(--transition);
+            width: 100%;
+            color: var(--gray-800);
+        }
+        .modal-body input:focus,
+        .modal-body select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+            background: white;
+        }
+        .modal-footer {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--gray-100);
+        }
+
+        /* ----- SCANNER MODAL SPECIAL ----- */
+        .scanner-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--gray-900);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            margin: 4px 0 10px;
+        }
+        .scanner-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .scanner-container .scan-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            border: 3px solid rgba(37, 99, 235, 0.25);
+            border-radius: var(--radius-sm);
+        }
+        .scanner-container .scan-line {
+            position: absolute;
+            left: 10%;
+            right: 10%;
+            height: 2px;
+            background: var(--primary);
+            top: 20%;
+            animation: scanMove 2.2s ease-in-out infinite;
+            box-shadow: 0 0 16px rgba(37, 99, 235, 0.5);
+        }
+        @keyframes scanMove {
+            0%,
+            100% {
+                top: 15%;
+            }
+            50% {
+                top: 75%;
+            }
+        }
+        .scanner-container .scan-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.75rem;
+            font-weight: 500;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 6px 18px;
+            border-radius: 30px;
+            backdrop-filter: blur(4px);
+        }
+        .scan-result {
+            text-align: center;
+            padding: 10px 0;
+            font-weight: 500;
+            color: var(--gray-700);
+        }
+        .scan-result .found {
+            color: var(--green);
+        }
+        .scan-result .not-found {
+            color: var(--red);
+        }
+
+        /* ----- RECEIPT MODAL ----- */
+        .receipt-modal .modal {
+            max-width: 520px;
+        }
+        .receipt-content {
+            background: white;
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            padding: 20px 20px 16px;
+            font-size: 0.85rem;
+        }
+        .receipt-content .receipt-header {
+            text-align: center;
+            border-bottom: 2px dashed var(--gray-300);
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+        }
+        .receipt-content .receipt-header h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--gray-900);
+        }
+        .receipt-content .receipt-header p {
+            font-size: 0.75rem;
+            color: var(--gray-500);
+        }
+        .receipt-content .receipt-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px dotted var(--gray-200);
+            font-size: 0.8rem;
+        }
+        .receipt-content .receipt-item:last-child {
+            border-bottom: none;
+        }
+        .receipt-content .receipt-item .item-name {
+            font-weight: 500;
+            color: var(--gray-800);
+            flex: 1;
+        }
+        .receipt-content .receipt-item .item-detail {
+            color: var(--gray-500);
+            font-size: 0.75rem;
+            margin-left: 8px;
+        }
+        .receipt-content .receipt-item .item-change {
+            font-weight: 600;
+            min-width: 50px;
+            text-align: right;
+        }
+        .receipt-content .receipt-item .item-change.positive {
+            color: var(--green);
+        }
+        .receipt-content .receipt-item .item-change.negative {
+            color: var(--red);
+        }
+        .receipt-content .receipt-summary {
+            display: flex;
+            justify-content: space-between;
+            padding-top: 8px;
+            margin-top: 8px;
+            border-top: 2px solid var(--gray-200);
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .receipt-content .receipt-summary .total-items {
+            color: var(--gray-600);
+        }
+        .receipt-content .receipt-summary .total-changes {
+            color: var(--gray-800);
+        }
+        .receipt-content .receipt-footer {
+            text-align: center;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 2px dashed var(--gray-300);
+            font-size: 0.7rem;
+            color: var(--gray-400);
+        }
+        .receipt-content .receipt-footer i {
+            color: var(--primary);
+        }
+        .receipt-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* ----- PRINT STYLES ----- */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #receiptPrintArea,
+            #receiptPrintArea * {
+                visibility: visible;
+            }
+            #receiptPrintArea {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: white;
+                z-index: 9999;
+            }
+            .receipt-actions {
+                display: none !important;
+            }
+            .modal-overlay {
+                display: none !important;
+            }
+            .modal {
+                display: none !important;
+            }
+        }
+
+        /* ----- ADD ROOM MODAL ----- */
+        .room-modal .modal {
+            max-width: 400px;
+        }
+
+        /* ----- RESPONSIVE ----- */
+        @media (max-width: 640px) {
+            body {
+                padding: 12px 10px 80px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .header-left {
+                justify-content: space-between;
+            }
+            .logo {
+                font-size: 1.1rem;
+            }
+            .stats {
+                justify-content: flex-start;
+                gap: 8px;
+            }
+            .stat-badge {
+                font-size: 0.7rem;
+                padding: 4px 12px;
+            }
+            .toolbar {
+                flex-direction: column;
+                padding: 10px 14px;
+            }
+            .search-wrap {
+                min-width: 0;
+                width: 100%;
+            }
+            .toolbar-actions {
+                width: 100%;
+                justify-content: stretch;
+                flex-wrap: wrap;
+            }
+            .toolbar-actions .btn {
+                flex: 1;
+                justify-content: center;
+                font-size: 0.78rem;
+                padding: 8px 12px;
+            }
+            .filter-select {
+                flex: 1;
+            }
+            .item-grid {
+                grid-template-columns: 1fr;
+            }
+            .modal {
+                padding: 20px 18px;
+            }
+            .item-card .qty-number {
+                font-size: 1.3rem;
+            }
+            .scanner-container {
+                aspect-ratio: 4/3;
+            }
+            .modal-body .label-row {
+                flex-direction: column;
+            }
+            .modal-body .label-row label {
+                min-width: 0;
+                width: 100%;
+            }
+            .modal-body .location-select-row {
+                flex-wrap: wrap;
+            }
+            .modal-body .location-select-row select {
+                min-width: 0;
+                width: 100%;
+            }
+        }
+        @media (max-width: 400px) {
+            .item-card .top-row {
+                flex-direction: column;
+                gap: 4px;
+            }
+            .item-card .badge-type {
+                margin-left: 0;
+                align-self: flex-start;
+            }
+        }
+
+        /* utility */
+        .hidden {
+            display: none !important;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .mt-8 {
+            margin-top: 8px;
+        }
+        .gap-4 {
+            gap: 4px;
+        }
+        .flex {
+            display: flex;
+        }
+        .flex-center {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .w-full {
+            width: 100%;
+        }
+        .gap-2 {
+            gap: 8px;
+        }
+        .items-center {
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app" id="app">
+
+        <!-- HEADER -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <i class="fas fa-qrcode"></i>
+                    <span>StockScan</span>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-badge total">
+                    <i class="fas fa-boxes"></i>
+                    <span>Total</span>
+                    <span class="num" id="totalCount">0</span>
+                </div>
+                <div class="stat-badge low">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>Low</span>
+                    <span class="num" id="lowCount">0</span>
+                </div>
+                <div class="stat-badge empty">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>Empty</span>
+                    <span class="num" id="emptyCount">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- TOOLBAR -->
+        <div class="toolbar">
+            <div class="search-wrap">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search by name, barcode, or location..." />
+            </div>
+            <div class="toolbar-actions">
+                <select class="filter-select" id="filterType">
+                    <option value="all">All Types</option>
+                    <option value="consumable">Consumable</option>
+                    <option value="non-consumable">Non‑consumable</option>
+                </select>
+                <button class="btn btn-primary" id="openScanBtn">
+                    <i class="fas fa-camera"></i> Scan
+                </button>
+                <button class="btn btn-outline" id="openAddBtn">
+                    <i class="fas fa-plus"></i> Add
+                </button>
+                <button class="btn btn-submit" id="submitChangesBtn" style="display:none;">
+                    <i class="fas fa-check"></i> Submit Changes
+                    <span class="badge" id="pendingBadge">0</span>
+                </button>
+                <button class="btn btn-clear-pending" id="clearPendingBtn" style="display:none;">
+                    <i class="fas fa-undo"></i> Clear
+                </button>
+                <span class="sync-status" id="syncStatus">
+                    <i class="fas fa-cloud"></i> Ready
+                </span>
+            </div>
+        </div>
+
+        <!-- ITEM GRID -->
+        <div class="item-grid" id="itemGrid">
+            <!-- items rendered here -->
+        </div>
+
+        <!-- ===== SCAN MODAL ===== -->
+        <div class="modal-overlay" id="scanModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2><i class="fas fa-camera" style="color:var(--primary);margin-right:8px;"></i>Scan Barcode</h2>
+                    <button class="modal-close" id="closeScanModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="scanner-container" id="scannerContainer">
+                        <div class="scan-overlay"></div>
+                        <div class="scan-line"></div>
+                        <div class="scan-hint"><i class="fas fa-barcode"></i> Align barcode with line</div>
+                    </div>
+                    <div class="scan-result" id="scanResult">Ready to scan...</div>
+                    <div class="flex" style="gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-outline btn-sm" id="scanStopBtn"><i class="fas fa-stop"></i> Stop</button>
+                        <button class="btn btn-outline btn-sm" id="scanManualBtn"><i class="fas fa-keyboard"></i> Enter manually</button>
+                    </div>
+                    <div id="manualEntryArea" class="hidden" style="margin-top:4px;">
+                        <label>
+                            Enter barcode
+                            <input type="text" id="manualBarcodeInput" placeholder="Type barcode number..." />
+                        </label>
+                        <button class="btn btn-primary btn-sm mt-8" id="manualLookupBtn"><i class="fas fa-search"></i> Look up / Add</button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="closeScanModal2">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ADD / EDIT MODAL ===== -->
+        <div class="modal-overlay" id="addModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 id="addModalTitle"><i class="fas fa-plus" style="color:var(--primary);margin-right:8px;"></i>Add Item</h2>
+                    <button class="modal-close" id="closeAddModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="label-row">
+                        <label>
+                            Barcode
+                            <small>Scan, enter, or generate</small>
+                            <input type="text" id="formBarcode" placeholder="e.g. 1234567890123" />
+                        </label>
+                        <button class="btn-icon generate" id="generateBarcodeBtn" title="Generate new barcode" style="margin-top:22px;width:40px;height:40px;">
+                            <i class="fas fa-bolt"></i>
+                        </button>
+                    </div>
+                    <label>
+                        Item Name
+                        <input type="text" id="formName" placeholder="e.g. Printer Paper A4" />
+                    </label>
+                    <label>
+                        Location / Room
+                        <small>Select a storage room or add a new one</small>
+                        <div class="location-select-row">
+                            <select id="formLocation">
+                                <option value="">— Select a room —</option>
+                                <option value="EIM STORAGE ROOM">EIM STORAGE ROOM</option>
+                                <option value="DRESSMAKING STORAGE ROOM">DRESSMAKING STORAGE ROOM</option>
+                                <option value="SMAW STORAGE ROOM">SMAW STORAGE ROOM</option>
+                                <option value="BHS STORAGE ROOM">BHS STORAGE ROOM</option>
+                            </select>
+                            <button class="btn-icon add-room" id="addRoomBtn" title="Add a new room">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </label>
+                    <div class="flex gap-2" style="flex-wrap:wrap;">
+                        <label style="flex:1;min-width:100px;">
+                            Quantity
+                            <input type="number" id="formQuantity" value="1" min="0" step="1" />
+                        </label>
+                        <label style="flex:1;min-width:120px;">
+                            Type
+                            <select id="formType">
+                                <option value="consumable">Consumable</option>
+                                <option value="non-consumable">Non‑consumable</option>
+                            </select>
+                        </label>
+                    </div>
+                    <input type="hidden" id="formEditBarcode" value="" />
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="closeAddModal2">Cancel</button>
+                    <button class="btn btn-primary" id="saveItemBtn"><i class="fas fa-save"></i> Save Item</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ADD ROOM MODAL ===== -->
+        <div class="modal-overlay room-modal" id="roomModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2><i class="fas fa-door-open" style="color:var(--primary);margin-right:8px;"></i>Add New Room</h2>
+                    <button class="modal-close" id="closeRoomModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <label>
+                        Room Name
+                        <small>Enter the name of the new storage room</small>
+                        <input type="text" id="newRoomInput" placeholder="e.g. TOOL STORAGE ROOM" />
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="closeRoomModal2">Cancel</button>
+                    <button class="btn btn-primary" id="saveRoomBtn"><i class="fas fa-save"></i> Add Room</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== DELETE CONFIRM MODAL ===== -->
+        <div class="modal-overlay" id="deleteModal">
+            <div class="modal" style="max-width:400px;">
+                <div class="modal-header">
+                    <h2 style="color:var(--red);"><i class="fas fa-trash-can" style="margin-right:8px;"></i>Delete Item</h2>
+                    <button class="modal-close" id="closeDeleteModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete <strong id="deleteItemName">this item</strong>?</p>
+                    <p style="font-size:0.85rem;color:var(--gray-500);">This action cannot be undone.</p>
+                    <input type="hidden" id="deleteBarcode" value="" />
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="closeDeleteModal2">Cancel</button>
+                    <button class="btn btn-danger-outline" id="confirmDeleteBtn"><i class="fas fa-trash"></i> Delete</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== RECEIPT MODAL ===== -->
+        <div class="modal-overlay receipt-modal" id="receiptModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2><i class="fas fa-receipt" style="color:var(--primary);margin-right:8px;"></i>Inventory Receipt</h2>
+                    <button class="modal-close" id="closeReceiptModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="receipt-content" id="receiptPrintArea">
+                        <div class="receipt-header">
+                            <h3>🧾 StockScan Inventory</h3>
+                            <p id="receiptTimestamp">—</p>
+                        </div>
+                        <div id="receiptItemsList">
+                            <!-- receipt items rendered here -->
+                        </div>
+                        <div class="receipt-summary">
+                            <span class="total-items">Total items changed: <span id="receiptTotalItems">0</span></span>
+                            <span class="total-changes">Net change: <span id="receiptNetChange">0</span></span>
+                        </div>
+                        <div class="receipt-footer">
+                            <i class="fas fa-check-circle"></i> Recorded on <span id="receiptDate">—</span>
+                        </div>
+                    </div>
+                    <div class="receipt-actions">
+                        <button class="btn btn-primary" id="printReceiptBtn">
+                            <i class="fas fa-print"></i> Print Receipt
+                        </button>
+                        <button class="btn btn-outline" id="closeReceiptModal2">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        //  DATA LAYER
+        // ============================================================
+        const STORAGE_KEY = 'smart_inventory_data_v3';
+        const ROOMS_KEY = 'smart_inventory_rooms';
+
+        function loadItems() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return typeof parsed === 'object' && parsed !== null ? parsed : {};
+            } catch (_) { return {}; }
+        }
+
+        function saveItems(items) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        }
+
+        function getItem(barcode) {
+            const items = loadItems();
+            return items[barcode] || null;
+        }
+
+        function upsertItem(barcode, data) {
+            const items = loadItems();
+            items[barcode] = { ...items[barcode], ...data, barcode, lastUpdated: new Date().toISOString() };
+            saveItems(items);
+            return items[barcode];
+        }
+
+        function deleteItem(barcode) {
+            const items = loadItems();
+            delete items[barcode];
+            saveItems(items);
+        }
+
+        function getAllItems() {
+            return loadItems();
+        }
+
+        function getItemsArray() {
+            const obj = loadItems();
+            return Object.values(obj);
+        }
+
+        // ============================================================
+        //  ROOMS DATA LAYER
+        // ============================================================
+        function loadRooms() {
+            try {
+                const raw = localStorage.getItem(ROOMS_KEY);
+                if (!raw) {
+                    return ['EIM STORAGE ROOM', 'DRESSMAKING STORAGE ROOM', 'SMAW STORAGE ROOM', 'BHS STORAGE ROOM'];
+                }
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : ['EIM STORAGE ROOM', 'DRESSMAKING STORAGE ROOM', 'SMAW STORAGE ROOM',
+                    'BHS STORAGE ROOM'
+                ];
+            } catch (_) {
+                return ['EIM STORAGE ROOM', 'DRESSMAKING STORAGE ROOM', 'SMAW STORAGE ROOM', 'BHS STORAGE ROOM'];
+            }
+        }
+
+        function saveRooms(rooms) {
+            localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms));
+        }
+
+        function addRoom(roomName) {
+            const rooms = loadRooms();
+            const trimmed = roomName.trim();
+            if (!trimmed) return false;
+            if (rooms.includes(trimmed)) return false;
+            rooms.push(trimmed);
+            saveRooms(rooms);
+            return true;
+        }
+
+        function getRooms() {
+            return loadRooms();
+        }
+
+        // ============================================================
+        //  BARCODE GENERATOR
+        // ============================================================
+        function generateBarcode() {
+            const ts = Date.now().toString().slice(-6);
+            const rand = Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+            const prefix = (ts + rand).slice(0, 12);
+            const digits = prefix.split('').map(Number);
+            let sum = 0;
+            for (let i = 0; i < digits.length; i++) {
+                sum += (i % 2 === 0) ? digits[i] : digits[i] * 3;
+            }
+            const check = (10 - (sum % 10)) % 10;
+            const barcode = prefix + check;
+            const items = getAllItems();
+            if (items[barcode]) {
+                return generateBarcode();
+            }
+            return barcode;
+        }
+
+        // ============================================================
+        //  APPS SCRIPT CONFIG
+        // ============================================================
+        // ✅ Your deployed Apps Script Web App URL
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzj2TIn3v9JbpkcNaghxsXXHX0P0R-xYBlqxHJdJkF5HvQugRHj9gPmIXW2ITNS_GiG/exec';
+
+        // ============================================================
+        //  STATE & HELPERS
+        // ============================================================
+        let currentFilter = 'all';
+        let currentSearch = '';
+        let scannerInstance = null;
+        let isScanning = false;
+
+        // Pending changes: { barcode: delta }
+        let pendingChanges = {};
+
+        const LOW_THRESHOLD = 5;
+
+        function getStatus(quantity) {
+            if (quantity <= 0) return 'empty';
+            if (quantity <= LOW_THRESHOLD) return 'low';
+            return 'stocked';
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatFullDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return d.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'medium' });
+        }
+
+        // ============================================================
+        //  SYNC STATUS INDICATOR
+        // ============================================================
+        function setSyncStatus(state, message) {
+            const el = document.getElementById('syncStatus');
+            el.className = 'sync-status';
+            if (state === 'syncing') {
+                el.classList.add('syncing');
+                el.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Syncing...`;
+            } else if (state === 'synced') {
+                el.classList.add('synced');
+                el.innerHTML = `<i class="fas fa-check-circle"></i> ${message || 'Synced'}`;
+                setTimeout(() => {
+                    el.className = 'sync-status';
+                    el.innerHTML = `<i class="fas fa-cloud"></i> Ready`;
+                }, 3000);
+            } else if (state === 'error') {
+                el.classList.add('error');
+                el.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message || 'Sync error'}`;
+                setTimeout(() => {
+                    el.className = 'sync-status';
+                    el.innerHTML = `<i class="fas fa-cloud"></i> Ready`;
+                }, 5000);
+            } else {
+                el.innerHTML = `<i class="fas fa-cloud"></i> ${message || 'Ready'}`;
+            }
+        }
+
+        // ============================================================
+        //  APPS SCRIPT SENDER
+        // ============================================================
+        async function sendToAppsScript(transactionData) {
+            setSyncStatus('syncing');
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(transactionData)
+                });
+                setSyncStatus('synced', 'Synced to Google Sheet');
+                console.log('✅ Transaction sent to Apps Script:', transactionData);
+                return true;
+            } catch (error) {
+                setSyncStatus('error', 'Sync failed - check console');
+                console.error('❌ Failed to send to Apps Script:', error);
+                return false;
+            }
+        }
+
+        // ============================================================
+        //  PENDING CHANGES
+        // ============================================================
+        function addPendingChange(barcode, delta) {
+            const item = getItem(barcode);
+            if (!item) return;
+
+            if (!pendingChanges[barcode]) {
+                pendingChanges[barcode] = 0;
+            }
+            const currentQty = item.quantity || 0;
+            const pendingQty = pendingChanges[barcode];
+            const newQty = currentQty + pendingQty + delta;
+            if (newQty < 0) {
+                pendingChanges[barcode] = pendingQty + delta;
+            } else {
+                pendingChanges[barcode] = pendingQty + delta;
+            }
+
+            if (pendingChanges[barcode] === 0) {
+                delete pendingChanges[barcode];
+            }
+
+            updateSubmitButton();
+            render();
+        }
+
+        function getPendingCount() {
+            return Object.keys(pendingChanges).length;
+        }
+
+        function getPendingTotalDelta() {
+            let total = 0;
+            for (const [barcode, delta] of Object.entries(pendingChanges)) {
+                total += delta;
+            }
+            return total;
+        }
+
+        function updateSubmitButton() {
+            const btn = document.getElementById('submitChangesBtn');
+            const clearBtn = document.getElementById('clearPendingBtn');
+            const badge = document.getElementById('pendingBadge');
+            const count = getPendingCount();
+
+            if (count > 0) {
+                btn.style.display = 'inline-flex';
+                clearBtn.style.display = 'inline-flex';
+                badge.textContent = count;
+            } else {
+                btn.style.display = 'none';
+                clearBtn.style.display = 'none';
+            }
+        }
+
+        function clearPendingChanges() {
+            pendingChanges = {};
+            updateSubmitButton();
+            render();
+        }
+
+        // ============================================================
+        //  SUBMIT CHANGES (SAVE TO GOOGLE SHEET + WEB PAGE)
+        // ============================================================
+        async function submitChanges() {
+            const changes = { ...pendingChanges };
+            if (Object.keys(changes).length === 0) return;
+
+            const appliedChanges = [];
+            let netChange = 0;
+
+            // Apply changes to local storage (web page update)
+            for (const [barcode, delta] of Object.entries(changes)) {
+                const item = getItem(barcode);
+                if (!item) continue;
+
+                const oldQty = item.quantity || 0;
+                const newQty = Math.max(0, oldQty + delta);
+                const actualDelta = newQty - oldQty;
+
+                if (actualDelta !== 0) {
+                    upsertItem(barcode, { quantity: newQty });
+                    appliedChanges.push({
+                        barcode: barcode,
+                        name: item.name || 'Unnamed',
+                        location: item.location || '—',
+                        type: item.type || 'unknown',
+                        oldQty: oldQty,
+                        newQty: newQty,
+                        delta: actualDelta
+                    });
+                    netChange += actualDelta;
+                }
+            }
+
+            // Clear pending
+            pendingChanges = {};
+            updateSubmitButton();
+            render();
+
+            // Send to Google Sheet (real-time sync)
+            if (appliedChanges.length > 0) {
+                const transactionData = {
+                    timestamp: new Date().toISOString(),
+                    changes: appliedChanges,
+                    netChange: netChange,
+                    totalItems: appliedChanges.length
+                };
+                await sendToAppsScript(transactionData);
+                showBatchReceipt(appliedChanges, netChange);
+            }
+        }
+
+        // ============================================================
+        //  RECEIPT MODAL (Batch)
+        // ============================================================
+        function showBatchReceipt(changes, netChange) {
+            const now = new Date();
+            const timestamp = now.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'medium' });
+            const dateOnly = now.toLocaleString('en-US', { dateStyle: 'full' });
+
+            document.getElementById('receiptTimestamp').textContent = timestamp;
+            document.getElementById('receiptDate').textContent = dateOnly;
+            document.getElementById('receiptTotalItems').textContent = changes.length;
+            document.getElementById('receiptNetChange').textContent = (netChange > 0 ? '+' : '') + netChange;
+
+            const listEl = document.getElementById('receiptItemsList');
+            listEl.innerHTML = changes.map(c => {
+                const changeClass = c.delta > 0 ? 'positive' : 'negative';
+                const changeSign = c.delta > 0 ? '+' : '';
+                const loc = c.location && c.location.trim() ? c.location.trim() : '—';
+                return `
+                    <div class="receipt-item">
+                        <span class="item-name">${escapeHtml(c.name)}</span>
+                        <span class="item-detail">📍 ${escapeHtml(loc)} · #${c.barcode}</span>
+                        <span class="item-change ${changeClass}">${changeSign}${c.delta} (${c.oldQty} → ${c.newQty})</span>
+                    </div>
+                `;
+            }).join('');
+
+            openModal('receiptModal');
+        }
+
+        function printReceipt() {
+            window.print();
+        }
+
+        // ============================================================
+        //  POPULATE LOCATION DROPDOWN
+        // ============================================================
+        function populateLocationDropdown(selectedValue) {
+            const select = document.getElementById('formLocation');
+            const rooms = getRooms();
+            const currentVal = selectedValue || select.value || '';
+            select.innerHTML = '<option value="">— Select a room —</option>';
+            rooms.forEach(room => {
+                const opt = document.createElement('option');
+                opt.value = room;
+                opt.textContent = room;
+                if (room === currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+            if (currentVal && !rooms.includes(currentVal) && currentVal !== '') {
+                const opt = document.createElement('option');
+                opt.value = currentVal;
+                opt.textContent = currentVal;
+                opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        // ============================================================
+        //  RENDER
+        // ============================================================
+        function render() {
+            const items = getItemsArray();
+            const grid = document.getElementById('itemGrid');
+
+            let filtered = items;
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(it => it.type === currentFilter);
+            }
+            if (currentSearch.trim()) {
+                const q = currentSearch.trim().toLowerCase();
+                filtered = filtered.filter(it =>
+                    (it.name && it.name.toLowerCase().includes(q)) ||
+                    (it.barcode && it.barcode.toLowerCase().includes(q)) ||
+                    (it.location && it.location.toLowerCase().includes(q))
+                );
+            }
+
+            const total = items.length;
+            const low = items.filter(it => getStatus(it.quantity) === 'low').length;
+            const empty = items.filter(it => getStatus(it.quantity) === 'empty').length;
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('lowCount').textContent = low;
+            document.getElementById('emptyCount').textContent = empty;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-box-open"></i>
+                        <h3>${items.length === 0 ? 'No items yet' : 'No matches found'}</h3>
+                        <p>${items.length === 0 ? 'Click "Add" to create your first item.' : 'Try adjusting your search or filter.'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const status = getStatus(item.quantity);
+                const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+                const statusClass = status;
+                const typeLabel = item.type === 'consumable' ? 'Consumable' : 'Non‑consumable';
+                const typeClass = item.type === 'consumable' ? 'consumable' : 'non-consumable';
+                const locationDisplay = item.location && item.location.trim() ? item.location.trim() : '—';
+
+                const hasPending = pendingChanges[item.barcode] !== undefined;
+                const pendingDelta = pendingChanges[item.barcode] || 0;
+                const currentQty = item.quantity || 0;
+                const projectedQty = Math.max(0, currentQty + pendingDelta);
+
+                let pendingHtml = '';
+                if (hasPending) {
+                    const pendingClass = pendingDelta > 0 ? 'positive' : 'negative';
+                    const sign = pendingDelta > 0 ? '+' : '';
+                    pendingHtml = `<span class="pending-indicator ${pendingClass}">${sign}${pendingDelta} (${currentQty} → ${projectedQty})</span>`;
+                }
+
+                const cardClass = hasPending ? 'item-card has-pending' : 'item-card';
+
+                return `
+                    <div class="${cardClass}" data-barcode="${item.barcode}">
+                        <div class="top-row">
+                            <span class="name">${escapeHtml(item.name || 'Unnamed')}</span>
+                            <span class="badge-type ${typeClass}">${typeLabel}</span>
+                        </div>
+                        <div class="barcode-row">
+                            <i class="fas fa-barcode"></i> ${escapeHtml(item.barcode || 'N/A')}
+                        </div>
+                        <div class="location-row">
+                            <i class="fas fa-location-dot"></i>
+                            <span class="loc-value">${escapeHtml(locationDisplay)}</span>
+                        </div>
+                        <div class="qty-row">
+                            <div class="qty-display">
+                                <span class="qty-number" style="color:${status === 'empty' ? 'var(--red)' : status === 'low' ? 'var(--yellow)' : 'var(--green)'}">
+                                    ${hasPending ? projectedQty : currentQty}
+                                </span>
+                                <span class="qty-label">in stock</span>
+                                <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
+                                ${pendingHtml}
+                            </div>
+                            <div class="qty-actions">
+                                <button class="btn-icon minus" data-barcode="${item.barcode}" data-delta="-1" title="Subtract 1">
+                                    <i class="fas fa-minus"></i>
+                                </button>
+                                <button class="btn-icon plus" data-barcode="${item.barcode}" data-delta="1" title="Add 1">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                                <button class="btn-icon" data-barcode="${item.barcode}" data-action="edit" title="Edit" style="background:var(--gray-100);">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button class="btn-icon" data-barcode="${item.barcode}" data-action="delete" title="Delete" style="background:var(--red-bg);color:var(--red);">
+                                    <i class="fas fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="last-updated">
+                            ${item.lastUpdated ? 'Updated ' + formatDate(item.lastUpdated) : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            grid.querySelectorAll('[data-barcode]').forEach(el => {
+                const barcode = el.dataset.barcode;
+                const delta = el.dataset.delta;
+                const action = el.dataset.action;
+
+                if (delta) {
+                    el.addEventListener('click', () => {
+                        addPendingChange(barcode, parseInt(delta, 10));
+                    });
+                } else if (action === 'edit') {
+                    el.addEventListener('click', () => {
+                        openEditModal(barcode);
+                    });
+                } else if (action === 'delete') {
+                    el.addEventListener('click', () => {
+                        openDeleteModal(barcode);
+                    });
+                }
+            });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============================================================
+        //  MODALS
+        // ============================================================
+        function openModal(id) {
+            document.getElementById(id).classList.add('open');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        function closeAllModals() {
+            document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('open'));
+        }
+
+        // ----- ADD / EDIT -----
+        function openAddModal(prefillBarcode = '') {
+            document.getElementById('addModalTitle').innerHTML =
+                '<i class="fas fa-plus" style="color:var(--primary);margin-right:8px;"></i>Add Item';
+            document.getElementById('formBarcode').value = prefillBarcode;
+            document.getElementById('formBarcode').disabled = false;
+            document.getElementById('formName').value = '';
+            document.getElementById('formQuantity').value = '1';
+            document.getElementById('formType').value = 'consumable';
+            document.getElementById('formEditBarcode').value = '';
+            populateLocationDropdown('');
+            openModal('addModal');
+        }
+
+        function openEditModal(barcode) {
+            const item = getItem(barcode);
+            if (!item) return;
+            document.getElementById('addModalTitle').innerHTML =
+                '<i class="fas fa-pen" style="color:var(--primary);margin-right:8px;"></i>Edit Item';
+            document.getElementById('formBarcode').value = item.barcode;
+            document.getElementById('formBarcode').disabled = true;
+            document.getElementById('formName').value = item.name || '';
+            document.getElementById('formQuantity').value = item.quantity || 0;
+            document.getElementById('formType').value = item.type || 'consumable';
+            document.getElementById('formEditBarcode').value = item.barcode;
+            populateLocationDropdown(item.location || '');
+            openModal('addModal');
+        }
+
+        function saveItemFromForm() {
+            const barcode = document.getElementById('formBarcode').value.trim();
+            const name = document.getElementById('formName').value.trim();
+            const location = document.getElementById('formLocation').value.trim();
+            const quantity = parseInt(document.getElementById('formQuantity').value, 10) || 0;
+            const type = document.getElementById('formType').value;
+            const editBarcode = document.getElementById('formEditBarcode').value;
+
+            if (!barcode) {
+                alert('Please enter a barcode or generate one.');
+                return;
+            }
+            if (!name) {
+                alert('Please enter an item name.');
+                return;
+            }
+            if (quantity < 0) {
+                alert('Quantity cannot be negative.');
+                return;
+            }
+
+            if (editBarcode && editBarcode !== barcode) {
+                deleteItem(editBarcode);
+            }
+
+            upsertItem(barcode, { name, location, quantity, type });
+            closeModal('addModal');
+            render();
+        }
+
+        // ----- DELETE -----
+        function openDeleteModal(barcode) {
+            const item = getItem(barcode);
+            if (!item) return;
+            document.getElementById('deleteItemName').textContent = item.name || 'this item';
+            document.getElementById('deleteBarcode').value = barcode;
+            openModal('deleteModal');
+        }
+
+        function confirmDelete() {
+            const barcode = document.getElementById('deleteBarcode').value;
+            if (barcode) {
+                deleteItem(barcode);
+                closeModal('deleteModal');
+                render();
+            }
+        }
+
+        // ----- ADD ROOM -----
+        function openRoomModal() {
+            document.getElementById('newRoomInput').value = '';
+            openModal('roomModal');
+            setTimeout(() => document.getElementById('newRoomInput').focus(), 100);
+        }
+
+        function saveNewRoom() {
+            const input = document.getElementById('newRoomInput');
+            const roomName = input.value.trim();
+            if (!roomName) {
+                alert('Please enter a room name.');
+                return;
+            }
+            const success = addRoom(roomName);
+            if (!success) {
+                alert('Room already exists or invalid name.');
+                return;
+            }
+            closeModal('roomModal');
+            populateLocationDropdown(roomName);
+            render();
+        }
+
+        // ============================================================
+        //  SCANNER
+        // ============================================================
+        let html5QrCode = null;
+
+        function startScanner() {
+            const container = document.getElementById('scannerContainer');
+            const resultEl = document.getElementById('scanResult');
+
+            if (html5QrCode) {
+                try { html5QrCode.stop(); } catch (_) {}
+                html5QrCode = null;
+            }
+
+            document.getElementById('manualEntryArea').classList.add('hidden');
+
+            try {
+                html5QrCode = new Html5Qrcode('scannerContainer');
+            } catch (err) {
+                resultEl.innerHTML = '<span style="color:var(--red);">⚠️ Scanner not supported in this browser. Try Chrome on desktop or mobile.</span>';
+                return;
+            }
+
+            const config = {
+                fps: 15,
+                qrbox: { width: 280, height: 180 },
+                formatsToSupport: [
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.EAN_8,
+                    Html5QrcodeSupportedFormats.UPC_A,
+                    Html5QrcodeSupportedFormats.UPC_E,
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.CODE_39,
+                    Html5QrcodeSupportedFormats.CODE_93,
+                    Html5QrcodeSupportedFormats.CODABAR,
+                    Html5QrcodeSupportedFormats.ITF,
+                    Html5QrcodeSupportedFormats.QR_CODE,
+                    Html5QrcodeSupportedFormats.DATA_MATRIX,
+                    Html5QrcodeSupportedFormats.PDF_417,
+                ]
+            };
+
+            html5QrCode.start({ facingMode: 'environment' },
+                config,
+                onScanSuccess,
+                onScanError
+            ).then(() => {
+                isScanning = true;
+                resultEl.innerHTML = '📷 Scanning...';
+            }).catch(err => {
+                resultEl.innerHTML = `<span style="color:var(--red);">⚠️ Camera error: ${err.message || 'Please grant permission.'}</span>`;
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (navigator.vibrate) navigator.vibrate(50);
+
+            const barcode = decodedText;
+            const resultEl = document.getElementById('scanResult');
+            const item = getItem(barcode);
+
+            if (item) {
+                const loc = item.location && item.location.trim() ? item.location.trim() : '—';
+                const hasPending = pendingChanges[barcode] !== undefined;
+                const pendingDelta = pendingChanges[barcode] || 0;
+                const projectedQty = (item.quantity || 0) + pendingDelta;
+                resultEl.innerHTML =
+                    `<span class="found">✅ Found: <strong>${escapeHtml(item.name)}</strong> · Qty: ${item.quantity} ${hasPending ? `→ ${projectedQty}` : ''} · 📍 ${escapeHtml(loc)}</span>`;
+                resultEl.innerHTML +=
+                    ` <button class="btn btn-primary btn-sm" id="scanEditFound" style="margin-left:8px;">Edit</button>`;
+                document.getElementById('scanEditFound')?.addEventListener('click', () => {
+                    closeModal('scanModal');
+                    openEditModal(barcode);
+                });
+            } else {
+                resultEl.innerHTML =
+                    `<span class="not-found">❌ Not found. <button class="btn btn-primary btn-sm" id="scanAddNew" style="margin-left:8px;">Add new</button></span>`;
+                document.getElementById('scanAddNew')?.addEventListener('click', () => {
+                    closeModal('scanModal');
+                    openAddModal(barcode);
+                });
+            }
+        }
+
+        function onScanError(err) {}
+
+        function stopScanner() {
+            if (html5QrCode) {
+                try {
+                    html5QrCode.stop();
+                } catch (_) {}
+                html5QrCode = null;
+            }
+            isScanning = false;
+            document.getElementById('scanResult').innerHTML = 'Scanner stopped.';
+        }
+
+        // ============================================================
+        //  EVENT BINDINGS
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', function() {
+
+            // ---- Toolbar ----
+            document.getElementById('searchInput').addEventListener('input', function() {
+                currentSearch = this.value;
+                render();
+            });
+
+            document.getElementById('filterType').addEventListener('change', function() {
+                currentFilter = this.value;
+                render();
+            });
+
+            document.getElementById('openScanBtn').addEventListener('click', function() {
+                openModal('scanModal');
+                setTimeout(startScanner, 300);
+            });
+
+            document.getElementById('openAddBtn').addEventListener('click', function() {
+                openAddModal();
+            });
+
+            // ---- Submit & Clear ----
+            document.getElementById('submitChangesBtn').addEventListener('click', submitChanges);
+            document.getElementById('clearPendingBtn').addEventListener('click', clearPendingChanges);
+
+            // ---- Generate Barcode ----
+            document.getElementById('generateBarcodeBtn').addEventListener('click', function() {
+                const barcode = generateBarcode();
+                document.getElementById('formBarcode').value = barcode;
+                this.style.transform = 'scale(1.2)';
+                setTimeout(() => { this.style.transform = 'scale(1)'; }, 150);
+            });
+
+            // ---- Add Room ----
+            document.getElementById('addRoomBtn').addEventListener('click', function() {
+                openRoomModal();
+            });
+
+            document.getElementById('closeRoomModal').addEventListener('click', () => closeModal('roomModal'));
+            document.getElementById('closeRoomModal2').addEventListener('click', () => closeModal('roomModal'));
+            document.getElementById('saveRoomBtn').addEventListener('click', saveNewRoom);
+
+            document.getElementById('newRoomInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    saveNewRoom();
+                }
+            });
+
+            // ---- Scan Modal ----
+            document.getElementById('closeScanModal').addEventListener('click', function() {
+                closeModal('scanModal');
+                stopScanner();
+            });
+            document.getElementById('closeScanModal2').addEventListener('click', function() {
+                closeModal('scanModal');
+                stopScanner();
+            });
+            document.getElementById('scanStopBtn').addEventListener('click', function() {
+                stopScanner();
+                document.getElementById('scanResult').innerHTML = 'Scanner stopped.';
+            });
+            document.getElementById('scanManualBtn').addEventListener('click', function() {
+                const area = document.getElementById('manualEntryArea');
+                area.classList.toggle('hidden');
+                if (!area.classList.contains('hidden')) {
+                    document.getElementById('manualBarcodeInput').focus();
+                }
+            });
+            document.getElementById('manualLookupBtn').addEventListener('click', function() {
+                const barcode = document.getElementById('manualBarcodeInput').value.trim();
+                if (!barcode) {
+                    alert('Please enter a barcode.');
+                    return;
+                }
+                const item = getItem(barcode);
+                const resultEl = document.getElementById('scanResult');
+                if (item) {
+                    const loc = item.location && item.location.trim() ? item.location.trim() : '—';
+                    resultEl.innerHTML =
+                        `<span class="found">✅ Found: <strong>${escapeHtml(item.name)}</strong> · Qty: ${item.quantity} · 📍 ${escapeHtml(loc)}</span>`;
+                    resultEl.innerHTML +=
+                        ` <button class="btn btn-primary btn-sm" id="scanEditFoundManual" style="margin-left:8px;">Edit</button>`;
+                    document.getElementById('scanEditFoundManual')?.addEventListener('click', () => {
+                        closeModal('scanModal');
+                        openEditModal(barcode);
+                    });
+                } else {
+                    resultEl.innerHTML =
+                        `<span class="not-found">❌ Not found. <button class="btn btn-primary btn-sm" id="scanAddNewManual" style="margin-left:8px;">Add new</button></span>`;
+                    document.getElementById('scanAddNewManual')?.addEventListener('click', () => {
+                        closeModal('scanModal');
+                        openAddModal(barcode);
+                    });
+                }
+            });
+
+            // ---- Add Modal ----
+            document.getElementById('closeAddModal').addEventListener('click', () => closeModal('addModal'));
+            document.getElementById('closeAddModal2').addEventListener('click', () => closeModal('addModal'));
+            document.getElementById('saveItemBtn').addEventListener('click', saveItemFromForm);
+
+            // ---- Delete Modal ----
+            document.getElementById('closeDeleteModal').addEventListener('click', () => closeModal('deleteModal'));
+            document.getElementById('closeDeleteModal2').addEventListener('click', () => closeModal('deleteModal'));
+            document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+            // ---- Receipt Modal ----
+            document.getElementById('closeReceiptModal').addEventListener('click', () => closeModal('receiptModal'));
+            document.getElementById('closeReceiptModal2').addEventListener('click', () => closeModal('receiptModal'));
+            document.getElementById('printReceiptBtn').addEventListener('click', printReceipt);
+
+            // ---- Keyboard shortcuts ----
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    closeAllModals();
+                    stopScanner();
+                }
+                if (e.key === 'Enter') {
+                    if (document.getElementById('addModal').classList.contains('open')) {
+                        saveItemFromForm();
+                    }
+                }
+            });
+
+            // ---- close modals on overlay click ----
+            document.querySelectorAll('.modal-overlay').forEach(overlay => {
+                overlay.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        closeModal(this.id);
+                        if (this.id === 'scanModal') stopScanner();
+                    }
+                });
+            });
+
+            // ---- initial render (empty by default) ----
+            render();
+
+            // ---- NO DEMO DATA - user starts with empty inventory ----
+            // The user will manually add all items.
+            // If you want to remove any existing data, clear localStorage:
+            // localStorage.removeItem(STORAGE_KEY);
+        });
+
+        // handle page unload
+        window.addEventListener('beforeunload', function() {
+            if (html5QrCode) {
+                try { html5QrCode.stop(); } catch (_) {}
+            }
+        });
+    </script>
+</body>
+</html>
